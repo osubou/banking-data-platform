@@ -1,0 +1,289 @@
+{
+  "generated_at_utc": "2026-12-01T21:15:21+00:00",
+  "platform": "UAE Banking Data Platform (AWS Athena + Apache Iceberg + dbt)",
+  "query_dialect": "AWS Athena Engine v3 (Trino SQL)",
+  "governance_rules": [
+    "Query ONLY certified Gold Data Products in schema uae_bank_gold.",
+    "NEVER query uae_bank_bronze directly (contains raw duplicates and uncleaned PII/IBANs).",
+    "All monetary KPIs are normalized to AED (United Arab Emirates Dirham).",
+    "Respect banking book segregation: ISLAMIC, CONVENTIONAL, and CRYPTO must not be silently merged without explicit user request.",
+    "Use exact allowed_values listed on enum columns; never invent filter strings."
+  ],
+  "gold_data_products": [
+    {
+      "model_name": "dp_aml_compliance_alerts",
+      "fully_qualified_table": "\"awsdatacatalog\".\"uae_bank_gold\".\"dp_aml_compliance_alerts\"",
+      "schema": "uae_bank_gold",
+      "table_type": "iceberg",
+      "materialization": "table",
+      "contract_enforced": true,
+      "description": "Data Product Gold (Iceberg): alertas regulatorias de prevención de blanqueo (smurfing y movimientos altos de clientes HIGH risk).",
+      "primary_or_unique_keys": [
+        "alert_id"
+      ],
+      "data_quality_tests_count": 5,
+      "upstream_lineage": [
+        "int_transactions_enriched"
+      ],
+      "columns": [
+        {
+          "name": "alert_id",
+          "athena_type": "string",
+          "description": "Identificador único determinista de la alerta AML.",
+          "not_null": true
+        },
+        {
+          "name": "customer_id",
+          "athena_type": "string",
+          "description": "Cliente sobre el que se dispara la alerta.",
+          "not_null": true
+        },
+        {
+          "name": "alert_date",
+          "athena_type": "date",
+          "description": "Fecha en la que se detectó el patrón sospechoso.",
+          "not_null": true
+        },
+        {
+          "name": "alert_rule",
+          "athena_type": "string",
+          "description": "Regla AML disparada (SMURFING_SUSPECT o HIGH_RISK_LARGE_TXN).",
+          "not_null": false,
+          "allowed_values": [
+            "SMURFING_SUSPECT",
+            "HIGH_RISK_LARGE_TXN"
+          ]
+        },
+        {
+          "name": "alert_severity",
+          "athena_type": "string",
+          "description": "Severidad asignada a la alerta (HIGH o CRITICAL).",
+          "not_null": false
+        },
+        {
+          "name": "customer_aml_risk_rating",
+          "athena_type": "string",
+          "description": "Nivel de riesgo AML del cliente en el momento del análisis.",
+          "not_null": false
+        },
+        {
+          "name": "triggered_txn_count",
+          "athena_type": "bigint",
+          "description": "Número de transacciones involucradas en la alerta.",
+          "not_null": false
+        },
+        {
+          "name": "triggered_amount_aed",
+          "athena_type": "decimal(18,2)",
+          "description": "Importe agregado en AED que disparó la alerta.",
+          "not_null": false
+        }
+      ]
+    },
+    {
+      "model_name": "dp_customer_360",
+      "fully_qualified_table": "\"awsdatacatalog\".\"uae_bank_gold\".\"dp_customer_360\"",
+      "schema": "uae_bank_gold",
+      "table_type": "iceberg",
+      "materialization": "incremental",
+      "contract_enforced": true,
+      "description": "Data Product Gold (Iceberg incremental MERGE): vista consolidada vigente por cliente con saldos en AED y actividad transaccional.",
+      "primary_or_unique_keys": [
+        "customer_id"
+      ],
+      "data_quality_tests_count": 6,
+      "upstream_lineage": [
+        "int_transactions_enriched",
+        "snp_customers_kyc",
+        "stg_accounts",
+        "stg_fx_rates"
+      ],
+      "columns": [
+        {
+          "name": "customer_id",
+          "athena_type": "string",
+          "description": "Identificador único del cliente.",
+          "not_null": true
+        },
+        {
+          "name": "full_name",
+          "athena_type": "string",
+          "description": "Nombre completo del cliente según último registro KYC vigente.",
+          "not_null": false
+        },
+        {
+          "name": "emirate",
+          "athena_type": "string",
+          "description": "Emirato de residencia en EAU.",
+          "not_null": false
+        },
+        {
+          "name": "segment",
+          "athena_type": "string",
+          "description": "Segmento comercial (RETAIL_MASS, RETAIL_AFFLUENT, PRIVATE_WEALTH, SME).",
+          "not_null": false
+        },
+        {
+          "name": "aml_risk_rating",
+          "athena_type": "string",
+          "description": "Clasificación de riesgo AML vigente (LOW, MEDIUM, HIGH).",
+          "not_null": true,
+          "allowed_values": [
+            "LOW",
+            "MEDIUM",
+            "HIGH"
+          ]
+        },
+        {
+          "name": "kyc_status",
+          "athena_type": "string",
+          "description": "Estado KYC vigente.",
+          "not_null": false
+        },
+        {
+          "name": "total_accounts",
+          "athena_type": "bigint",
+          "description": "Número total de cuentas asociadas al cliente.",
+          "not_null": false
+        },
+        {
+          "name": "total_balance_aed",
+          "athena_type": "decimal(18,2)",
+          "description": "Saldo consolidado de todas las cuentas convertido a AED.",
+          "not_null": true
+        },
+        {
+          "name": "has_islamic_account",
+          "athena_type": "boolean",
+          "description": "Indica si el cliente opera con cuenta ISLAMIC_MUDARABAH.",
+          "not_null": false
+        },
+        {
+          "name": "has_crypto_wallet",
+          "athena_type": "boolean",
+          "description": "Indica si el cliente tiene wallet cripto activa.",
+          "not_null": false
+        },
+        {
+          "name": "posted_txn_count",
+          "athena_type": "bigint",
+          "description": "Total de transacciones POSTED del cliente.",
+          "not_null": false
+        },
+        {
+          "name": "total_txn_volume_aed",
+          "athena_type": "decimal(18,2)",
+          "description": "Volumen acumulado de transacciones POSTED en AED.",
+          "not_null": false
+        },
+        {
+          "name": "last_txn_date",
+          "athena_type": "date",
+          "description": "Fecha de la última transacción POSTED.",
+          "not_null": false
+        },
+        {
+          "name": "last_ingested_at",
+          "athena_type": "timestamp",
+          "description": "Marca de agua incremental para el MERGE de Iceberg.",
+          "not_null": false
+        }
+      ]
+    },
+    {
+      "model_name": "dp_islamic_vs_conventional_kpis",
+      "fully_qualified_table": "\"awsdatacatalog\".\"uae_bank_gold\".\"dp_islamic_vs_conventional_kpis\"",
+      "schema": "uae_bank_gold",
+      "table_type": "iceberg",
+      "materialization": "table",
+      "contract_enforced": true,
+      "description": "Data Product Gold (Iceberg): segregación contable diaria de volumen y comisiones entre banca Islámica, Convencional y Cripto.",
+      "primary_or_unique_keys": [
+        "report_date + banking_book"
+      ],
+      "data_quality_tests_count": 5,
+      "upstream_lineage": [
+        "int_transactions_enriched",
+        "stg_accounts"
+      ],
+      "columns": [
+        {
+          "name": "report_date",
+          "athena_type": "date",
+          "description": "Fecha contable del reporte.",
+          "not_null": true
+        },
+        {
+          "name": "banking_book",
+          "athena_type": "string",
+          "description": "Libro contable segregado (ISLAMIC, CONVENTIONAL, CRYPTO).",
+          "not_null": true,
+          "allowed_values": [
+            "ISLAMIC",
+            "CONVENTIONAL",
+            "CRYPTO"
+          ]
+        },
+        {
+          "name": "posted_txn_count",
+          "athena_type": "bigint",
+          "description": "Número de transacciones contabilizadas (POSTED).",
+          "not_null": false
+        },
+        {
+          "name": "active_customers",
+          "athena_type": "bigint",
+          "description": "Clientes distintos con actividad en esa fecha y libro.",
+          "not_null": false
+        },
+        {
+          "name": "total_volume_aed",
+          "athena_type": "decimal(18,2)",
+          "description": "Volumen total transaccionado en AED.",
+          "not_null": false
+        },
+        {
+          "name": "total_fees_aed",
+          "athena_type": "decimal(18,2)",
+          "description": "Total de comisiones / Ujrah en AED.",
+          "not_null": false
+        }
+      ]
+    }
+  ],
+  "downstream_exposures": [
+    {
+      "name": "banking_ai_text_to_sql_agent",
+      "label": "UAE Banking AI Analyst (Text-to-SQL)",
+      "type": "ml",
+      "maturity": "medium",
+      "description": "Agente de IA generativa autorizado únicamente para consultar los Data Products certificados de uae_bank_gold mediante el AI Context Layer generado desde dbt.",
+      "depends_on": [
+        "dp_customer_360",
+        "dp_islamic_vs_conventional_kpis",
+        "dp_aml_compliance_alerts"
+      ]
+    },
+    {
+      "name": "cbuae_aml_compliance_reporting",
+      "label": "CBUAE AML & Smurfing Regulatory Feed",
+      "type": "application",
+      "maturity": "high",
+      "description": "Extracción diaria para el equipo de Compliance y prevención de blanqueo (AML) con alertas de smurfing y transacciones de alto importe en clientes de riesgo.",
+      "depends_on": [
+        "dp_aml_compliance_alerts",
+        "dp_customer_360"
+      ]
+    },
+    {
+      "name": "executive_islamic_vs_conventional_bi",
+      "label": "Executive Book Segregation Dashboard (BI)",
+      "type": "dashboard",
+      "maturity": "high",
+      "description": "Panel ejecutivo de dirección financiera que compara volumen en AED, ticket medio y actividad diaria de los libros ISLAMIC, CONVENTIONAL y CRYPTO.",
+      "depends_on": [
+        "dp_islamic_vs_conventional_kpis"
+      ]
+    }
+  ]
+}

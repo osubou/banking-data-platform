@@ -1,0 +1,48 @@
+name: 'uae_banking_analytics'
+version: '1.0.0'
+config-version: 2
+
+profile: 'uae_banking_athena'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  uae_banking_analytics:
+    silver:
+      +schema: uae_bank_silver
+      +materialized: table
+      +table_type: hive
+      +format: parquet
+      +tags: ["silver"]
+    gold:
+      +schema: uae_bank_gold
+      +materialized: table
+      +table_type: iceberg
+      +format: parquet
+      +tags: ["gold", "data_product"]
+
+snapshots:
+  uae_banking_analytics:
+    +target_schema: uae_bank_silver
+    +tags: ["silver", "scd2"]
+
+data_tests:
+  uae_banking_analytics:
+    +schema: uae_bank_audit
+    +store_failures: true
+    +store_failures_as: view
+
+dispatch:
+  - macro_namespace: dbt_expectations
+    search_order: ['athena', 'trino', 'dbt_expectations']
+  - macro_namespace: dbt_date
+    search_order: ['athena', 'trino', 'dbt_date']

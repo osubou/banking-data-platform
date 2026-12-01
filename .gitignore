@@ -1,0 +1,25 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.env
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+
+# dbt build artifacts (profiles.yml si contiene datos sensibles)
+dbt_banking/target/
+dbt_banking/dbt_packages/
+dbt_banking/logs/
+
+# OS / IDE
+.DS_Store
+.vscode/
+
+dbt_banking/profiles.yml
+
+logs/
+dbt_banking/.user.yml

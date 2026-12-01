@@ -1,0 +1,156 @@
+version: 2
+
+models:
+  - name: dp_customer_360
+    description: "Data Product Gold (Iceberg incremental MERGE): vista consolidada vigente por cliente con saldos en AED y actividad transaccional."
+    config:
+      contract:
+        enforced: true
+      meta:
+        domain: "retail_and_wealth"
+        owner: "data-product-retail@uaebank.ae"
+        data_product_tier: "tier_1"
+        sla_hours: 24
+    columns:
+      - name: customer_id
+        data_type: varchar
+        description: "Identificador único del cliente."
+        data_tests:
+          - unique
+          - not_null
+      - name: full_name
+        data_type: varchar
+        description: "Nombre completo del cliente según último registro KYC vigente."
+      - name: emirate
+        data_type: varchar
+        description: "Emirato de residencia en EAU."
+      - name: segment
+        data_type: varchar
+        description: "Segmento comercial (RETAIL_MASS, RETAIL_AFFLUENT, PRIVATE_WEALTH, SME)."
+      - name: aml_risk_rating
+        data_type: varchar
+        description: "Clasificación de riesgo AML vigente (LOW, MEDIUM, HIGH)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["LOW", "MEDIUM", "HIGH"]
+      - name: kyc_status
+        data_type: varchar
+        description: "Estado KYC vigente."
+      - name: total_accounts
+        data_type: bigint
+        description: "Número total de cuentas asociadas al cliente."
+      - name: total_balance_aed
+        data_type: decimal(18, 2)
+        description: "Saldo consolidado de todas las cuentas convertido a AED."
+        data_tests:
+          - not_null
+      - name: has_islamic_account
+        data_type: boolean
+        description: "Indica si el cliente opera con cuenta ISLAMIC_MUDARABAH."
+      - name: has_crypto_wallet
+        data_type: boolean
+        description: "Indica si el cliente tiene wallet cripto activa."
+      - name: posted_txn_count
+        data_type: bigint
+        description: "Total de transacciones POSTED del cliente."
+      - name: total_txn_volume_aed
+        data_type: decimal(18, 2)
+        description: "Volumen acumulado de transacciones POSTED en AED."
+      - name: last_txn_date
+        data_type: date
+        description: "Fecha de la última transacción POSTED."
+      - name: last_ingested_at
+        data_type: timestamp
+        description: "Marca de agua incremental para el MERGE de Iceberg."
+
+  - name: dp_aml_compliance_alerts
+    description: "Data Product Gold (Iceberg): alertas regulatorias de prevención de blanqueo (smurfing y movimientos altos de clientes HIGH risk)."
+    config:
+      contract:
+        enforced: true
+      meta:
+        domain: "aml_compliance"
+        owner: "financial-crime-compliance@uaebank.ae"
+        data_product_tier: "tier_1_regulatory"
+        sla_hours: 12
+    columns:
+      - name: alert_id
+        data_type: varchar
+        description: "Identificador único determinista de la alerta AML."
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_id
+        data_type: varchar
+        description: "Cliente sobre el que se dispara la alerta."
+        data_tests:
+          - not_null
+      - name: alert_date
+        data_type: date
+        description: "Fecha en la que se detectó el patrón sospechoso."
+        data_tests:
+          - not_null
+      - name: alert_rule
+        data_type: varchar
+        description: "Regla AML disparada (SMURFING_SUSPECT o HIGH_RISK_LARGE_TXN)."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["SMURFING_SUSPECT", "HIGH_RISK_LARGE_TXN"]
+      - name: alert_severity
+        data_type: varchar
+        description: "Severidad asignada a la alerta (HIGH o CRITICAL)."
+      - name: customer_aml_risk_rating
+        data_type: varchar
+        description: "Nivel de riesgo AML del cliente en el momento del análisis."
+      - name: triggered_txn_count
+        data_type: bigint
+        description: "Número de transacciones involucradas en la alerta."
+      - name: triggered_amount_aed
+        data_type: decimal(18, 2)
+        description: "Importe agregado en AED que disparó la alerta."
+
+  - name: dp_islamic_vs_conventional_kpis
+    description: "Data Product Gold (Iceberg): segregación contable diaria de volumen y comisiones entre banca Islámica, Convencional y Cripto."
+    config:
+      contract:
+        enforced: true
+      meta:
+        domain: "finance_and_sharia"
+        owner: "finance-reporting-sharia@uaebank.ae"
+        data_product_tier: "tier_1_regulatory"
+        sla_hours: 24
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - report_date
+              - banking_book
+    columns:
+      - name: report_date
+        data_type: date
+        description: "Fecha contable del reporte."
+        data_tests:
+          - not_null
+      - name: banking_book
+        data_type: varchar
+        description: "Libro contable segregado (ISLAMIC, CONVENTIONAL, CRYPTO)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["ISLAMIC", "CONVENTIONAL", "CRYPTO"]
+      - name: posted_txn_count
+        data_type: bigint
+        description: "Número de transacciones contabilizadas (POSTED)."
+      - name: active_customers
+        data_type: bigint
+        description: "Clientes distintos con actividad en esa fecha y libro."
+      - name: total_volume_aed
+        data_type: decimal(18, 2)
+        description: "Volumen total transaccionado en AED."
+      - name: total_fees_aed
+        data_type: decimal(18, 2)
+        description: "Total de comisiones / Ujrah en AED."

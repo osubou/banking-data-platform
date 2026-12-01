@@ -1,0 +1,4 @@
+faker==30.8.2
+pandas==2.2.3
+boto3==1.35.70
+pyarrow==18.1.0

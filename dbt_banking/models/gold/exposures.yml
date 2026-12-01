@@ -1,0 +1,44 @@
+version: 2
+
+exposures:
+  - name: executive_islamic_vs_conventional_bi
+    label: "Executive Book Segregation Dashboard (BI)"
+    type: dashboard
+    maturity: high
+    description: >
+      Panel ejecutivo de dirección financiera que compara volumen en AED,
+      ticket medio y actividad diaria de los libros ISLAMIC, CONVENTIONAL y CRYPTO.
+    depends_on:
+      - ref('dp_islamic_vs_conventional_kpis')
+    owner:
+      name: Finance Analytics Team
+      email: finance-analytics@uae-bank.local
+
+  - name: cbuae_aml_compliance_reporting
+    label: "CBUAE AML & Smurfing Regulatory Feed"
+    type: application
+    maturity: high
+    description: >
+      Extracción diaria para el equipo de Compliance y prevención de blanqueo (AML)
+      con alertas de smurfing y transacciones de alto importe en clientes de riesgo.
+    depends_on:
+      - ref('dp_aml_compliance_alerts')
+      - ref('dp_customer_360')
+    owner:
+      name: AML Compliance Unit
+      email: aml-compliance@uae-bank.local
+
+  - name: banking_ai_text_to_sql_agent
+    label: "UAE Banking AI Analyst (Text-to-SQL)"
+    type: ml
+    maturity: medium
+    description: >
+      Agente de IA generativa autorizado únicamente para consultar los Data Products
+      certificados de uae_bank_gold mediante el AI Context Layer generado desde dbt.
+    depends_on:
+      - ref('dp_customer_360')
+      - ref('dp_islamic_vs_conventional_kpis')
+      - ref('dp_aml_compliance_alerts')
+    owner:
+      name: Data & AI Platform Engineering
+      email: data-platform@uae-bank.local

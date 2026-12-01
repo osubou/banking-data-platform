@@ -1,0 +1,115 @@
+version: 2
+
+models:
+  - name: stg_customers_kyc
+    description: "Clientes bancarios UAE deduplicados y estandarizados (1 fila por customer_id)."
+    data_tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          arguments:
+            min_value: 1
+    columns:
+      - name: customer_id
+        data_tests:
+          - unique
+          - not_null
+      - name: aml_risk_rating
+        data_tests:
+          - not_null
+      - name: kyc_status
+        data_tests:
+          - not_null
+
+  - name: stg_accounts
+    description: "Cuentas bancarias UAE deduplicadas con validación de formato IBAN AE y saldo decimal."
+    data_tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          arguments:
+            min_value: 1
+    columns:
+      - name: account_id
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_customers_kyc')
+                field: customer_id
+              config:
+                severity: warn
+      - name: currency
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_value_lengths_to_equal:
+              arguments:
+                value: 3
+      - name: iban
+        data_tests:
+          - valid_uae_iban:
+              config:
+                severity: warn
+
+  - name: stg_fx_rates
+    description: "Tipos de cambio diarios deduplicados y validados (> 0)."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - rate_date
+              - base_currency
+              - quote_currency
+    columns:
+      - name: rate_to_aed
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0.01
+                max_value: 20.0
+
+  - name: stg_transactions
+    description: "Transacciones deduplicadas (1 fila por transaction_id) con importes decimales."
+    data_tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          arguments:
+            min_value: 1
+    columns:
+      - name: transaction_id
+        data_tests:
+          - unique
+          - not_null
+      - name: account_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_accounts')
+                field: account_id
+              config:
+                severity: warn
+      - name: currency
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_value_lengths_to_equal:
+              arguments:
+                value: 3
+
+  - name: int_transactions_enriched
+    description: "Tabla Apache Iceberg incremental con transacciones normalizadas a AED y banderas AML."
+    columns:
+      - name: transaction_id
+        data_tests:
+          - unique
+          - not_null:
+              config:
+                store_failures_as: view
+      - name: amount_aed
+        data_tests:
+          - not_null:
+              config:
+                store_failures_as: view
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0

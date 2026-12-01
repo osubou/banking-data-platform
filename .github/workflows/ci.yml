@@ -1,0 +1,84 @@
+name: UAE Banking Data Platform CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  quality-and-governance:
+    name: SQL Lint & AI Governance Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install CI linters
+        run: |
+          python -m pip install --upgrade pip
+          pip install sqlfluff
+
+      - name: Compile-check Python scripts
+        run: |
+          python -m py_compile scripts/build_ai_context.py scripts/validate_ai_context.py
+
+      - name: Validate AI Context Layer governance
+        run: |
+          python scripts/validate_ai_context.py
+
+      - name: Lint dbt SQL models (Athena dialect)
+        working-directory: dbt_banking
+        run: |
+          sqlfluff lint models/ tests/
+
+  dbt-athena-build:
+    name: dbt Build & Data Quality on AWS Athena
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+    needs: quality-and-governance
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION || 'eu-west-1' }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dbt-athena
+        run: |
+          python -m pip install --upgrade pip
+          pip install dbt-core dbt-athena-community
+
+      - name: Install dbt packages
+        working-directory: dbt_banking
+        run: dbt deps --profiles-dir .
+
+      - name: Run SCD2 Snapshots, Models, Tests & Docs
+        working-directory: dbt_banking
+        run: |
+          dbt snapshot --profiles-dir .
+          dbt run --profiles-dir .
+          dbt test --profiles-dir .
+          dbt docs generate --profiles-dir .
+
+      - name: Rebuild & Verify AI Context Layer
+        run: |
+          python scripts/build_ai_context.py
+          python scripts/validate_ai_context.py

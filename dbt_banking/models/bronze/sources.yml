@@ -1,0 +1,112 @@
+version: 2
+
+sources:
+  - name: bronze_core_banking
+    description: "Capa Bronze inmutable (Parquet particionado por _batch_date) procedente del Core Banking y KYC de UAE."
+    database: awsdatacatalog
+    schema: uae_bank_bronze
+    config:
+      loaded_at_field: "_ingested_at"
+      freshness:
+        warn_after: {count: 24, period: hour}
+        error_after: {count: 48, period: hour}
+
+    tables:
+      - name: customers_kyc
+        description: "Snapshots diarios crudos de perfiles KYC de clientes bancarios en UAE."
+        data_tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns:
+                  - customer_id
+                  - _batch_date
+              config:
+                severity: warn
+        columns:
+          - name: customer_id
+            data_tests:
+              - not_null
+          - name: aml_risk_rating
+            data_tests:
+              - not_null
+          - name: kyc_status
+            data_tests:
+              - not_null
+          - name: _ingested_at
+            data_tests:
+              - not_null
+
+      - name: accounts
+        description: "Snapshots diarios crudos de cuentas bancarias UAE (IBAN AE, saldos y estado)."
+        data_tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns:
+                  - account_id
+                  - _batch_date
+        columns:
+          - name: account_id
+            data_tests:
+              - not_null
+          - name: customer_id
+            data_tests:
+              - not_null
+          - name: iban
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+          - name: _ingested_at
+            data_tests:
+              - not_null
+
+      - name: transactions
+        description: "Eventos transaccionales crudos (tarjetas, transferencias locales/SWIFT, pagos)."
+        data_tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns:
+                  - transaction_id
+                  - _batch_date
+              config:
+                severity: warn
+        columns:
+          - name: transaction_id
+            data_tests:
+              - not_null
+          - name: account_id
+            data_tests:
+              - not_null
+          - name: customer_id
+            data_tests:
+              - not_null
+          - name: transaction_ts
+            data_tests:
+              - not_null
+          - name: _ingested_at
+            data_tests:
+              - not_null
+
+      - name: fx_rates
+        description: "Tipos de cambio diarios hacia AED y USD."
+        data_tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns:
+                  - rate_date
+                  - base_currency
+                  - quote_currency
+                  - _batch_date
+        columns:
+          - name: rate_date
+            data_tests:
+              - not_null
+          - name: base_currency
+            data_tests:
+              - not_null
+          - name: rate_to_aed
+            data_tests:
+              - not_null
+          - name: _ingested_at
+            data_tests:
+              - not_null
