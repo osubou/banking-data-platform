@@ -1,4 +1,4 @@
-# UAE Digital & Islamic Banking Data Platform
+# Digital  Banking Data Platform
 
 ![AWS Serverless](https://img.shields.io/badge/AWS-S3%20%7C%20Glue%20%7C%20Athena%20v3-FF9900?style=flat-square&logo=amazon-aws&logoColor=white)
 ![Apache Iceberg](https://img.shields.io/badge/Table%20Format-Apache%20Iceberg-1E88E5?style=flat-square)
